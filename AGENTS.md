@@ -2,7 +2,10 @@
 
 ## 项目概述
 
-T2I-API 是一个基于 **Playwright** 和 **Express** 的 HTML 转图片服务。通过 HTTP API 传入 HTML 内容，服务使用无头浏览器（Chromium）截图并返回生成的图片（PNG/JPEG）。
+T2I-API 是一个基于 **Playwright** 和 **Express** 的 HTML 转图片服务。支持以下功能：
+
+1. **HTML/Markdown → Image**: 直接传入 HTML 或 Markdown 内容，返回生成的图片
+2. **Template → Image**: 使用 [Eta](https://eta.js.org/) 模板引擎渲染模板 + JSON 数据，生成图片
 
 **核心价值**：为需要服务端生成图片的应用（如动态卡片、分享图、报表截图等）提供高性能、可复用的截图服务。
 
@@ -14,6 +17,7 @@ T2I-API 是一个基于 **Playwright** 和 **Express** 的 HTML 转图片服务�
 | 语言 | TypeScript 5.9+ |
 | Web 框架 | Express 5.x |
 | 浏览器自动化 | Playwright 1.58+ |
+| 模板引擎 | Eta 4.5+ |
 | 包管理器 | pnpm 10.30.3 |
 
 ## 项目结构
@@ -21,22 +25,27 @@ T2I-API 是一个基于 **Playwright** 和 **Express** 的 HTML 转图片服务�
 ```
 t2i-api/
 ├── src/                      # 源代码目录
-│   ├── index.ts              # 应用入口：Express 服务启动、路由注册、优雅关闭
+│   ├── index.ts              # 应用入口
 │   ├── routes/
-│   │   └── screenshot.ts     # /api/screenshot 路由：处理截图 API 请求
+│   │   ├── html-to-image.ts  # /api/html-to-image
+│   │   ├── markdown-to-image.ts  # /api/markdown-to-image
+│   │   ├── template-render.ts    # /api/template/*
+│   │   └── screenshot.ts     # /api/screenshot (旧版)
 │   └── services/
-│       ├── screenshot.ts     # Playwright 截图服务：浏览器管理、截图逻辑
-│       └── page-pool.ts      # 页面池管理：复用页面实例，提升性能
-├── dist/                     # TypeScript 编译输出（.gitignore 排除）
-├── package.json              # 项目配置与依赖
-├── tsconfig.json             # TypeScript 编译配置
-├── pnpm-lock.yaml            # pnpm 锁定文件
-└── README.md                 # 用户文档（中文）
+│       ├── screenshot.ts     # Playwright 截图服务
+│       ├── page-pool.ts      # 页面池管理
+│       ├── markdown.ts       # Markdown 转 HTML
+│       └── template-engine.ts    # Eta 模板引擎服务
+├── templates/                # 模板文件目录
+│   ├── user-card.eta        # 用户名片模板示例
+│   └── quote-card.eta       # 名言卡片模板示例
+├── dist/                     # TypeScript 编译输出
+├── package.json
+├── tsconfig.json
+└── README.md
 ```
 
 ## 构建与运行命令
-
-所有命令使用 **pnpm** 执行：
 
 ```bash
 # 安装依赖
@@ -44,24 +53,20 @@ pnpm install
 
 # 开发模式（热重载）
 pnpm dev
-# 等效于: tsx watch src/index.ts
 
 # 编译 TypeScript
 pnpm build
-# 等效于: tsc
 
 # 生产模式运行
 pnpm start
-# 等效于: node dist/index.js
 
 # 直接运行（不编译）
 pnpm start:ts
-# 等效于: tsx src/index.ts
 ```
 
 ## API 接口
 
-### POST /api/screenshot
+### POST /api/html-to-image
 
 将 HTML 内容转换为图片。
 
@@ -70,39 +75,145 @@ pnpm start:ts
 | 参数 | 类型 | 必填 | 默认值 | 说明 |
 |------|------|------|--------|------|
 | html | string | 是 | - | 要截图的 HTML 内容 |
-| width | number | 否 | 1920 | 视口宽度 |
-| height | number | 否 | 1080 | 视口高度 |
+| width | number | 否 | 1200 | 视口宽度 |
+| height | number | 否 | 630 | 视口高度 |
 | type | 'png' \| 'jpeg' | 否 | 'png' | 图片格式 |
 | quality | number | 否 | 80 | JPEG 质量 (1-100) |
-| fullPage | boolean | 否 | true | 是否截取完整页面 |
-| waitForSelector | string | 否 | - | 等待 CSS 选择器出现后再截图 |
+| fullPage | boolean | 否 | false | 是否截取完整页面 |
 | deviceScaleFactor | number | 否 | 1 | 设备像素比 |
 | timeout | number | 否 | 30000 | 截图超时时间（毫秒） |
 
-**成功响应**：直接返回图片二进制数据，`Content-Type` 为 `image/png` 或 `image/jpeg`。
+### POST /api/markdown-to-image
 
-**错误响应**：
-```json
-{
-  "success": false,
-  "error": "错误信息"
-}
+将 Markdown 内容转换为图片。
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|------|------|------|--------|------|
+| markdown | string | 是 | - | Markdown 内容 |
+| width | number | 否 | 1200 | 视口宽度 |
+| height | number | 否 | 630 | 视口高度 |
+| type | 'png' \| 'jpeg' | 否 | 'png' | 图片格式 |
+| fullPage | boolean | 否 | true | Markdown 默认完整页面 |
+
+### POST /api/template/:name
+
+使用指定模板和数据渲染图片。
+
+**请求参数**：
+
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+|------|------|------|--------|------|
+| data | object | 否 | {} | 模板数据 |
+| width | number | 否 | 1200 | 视口宽度 |
+| height | number | 否 | 630 | 视口高度 |
+| type | 'png' \| 'jpeg' | 否 | 'png' | 图片格式 |
+| fullPage | boolean | 否 | false | 是否截取完整页面 |
+| deviceScaleFactor | number | 否 | 2 | 设备像素比（模板默认 2x） |
+| timeout | number | 否 | 30000 | 截图超时时间 |
+
+**示例请求**：
+```bash
+curl -X POST http://localhost:3001/api/template/user-card \
+  -H "Content-Type: application/json" \
+  -d '{
+    "data": {
+      "username": "Alice",
+      "avatar": "https://example.com/avatar.jpg",
+      "title": "Pro Member",
+      "bio": "Full-stack developer",
+      "followers": 1234
+    },
+    "width": 800,
+    "height": 600
+  }'
 ```
 
-### GET /api/screenshot/status
+### GET /api/template
 
-获取页面池状态和系统资源使用情况。
+获取所有可用模板列表。
 
-### GET /health
+### GET /api/template/:name/preview
 
-健康检查端点，返回服务状态和时间戳。
+预览渲染后的 HTML（调试用）。
+
+**Query 参数**：
+- `data`: JSON 字符串格式的模板数据
+
+**示例**：
+```
+GET /api/template/user-card/preview?data={"username":"Test"}
+```
+
+## 模板系统
+
+### 模板引擎
+
+使用 [Eta](https://eta.js.org/) 作为模板引擎，语法类似 EJS，但体积更小、性能更好。
+
+### 模板文件位置
+
+默认放置在项目根目录的 `templates/` 文件夹，可通过环境变量 `TEMPLATES_DIR` 自定义。
+
+### 支持的文件扩展名
+
+- `.eta` (推荐)
+- `.ejs`
+- `.html`
+
+### 模板语法
+
+```html
+<!-- 输出变量 -->
+<p>Hello, <%= it.username %>!</p>
+
+<!-- 条件语句 -->
+<% if (it.isVip) { %>
+  <span class="vip">VIP</span>
+<% } %>
+
+<!-- 循环 -->
+<% it.items.forEach(function(item) { %>
+  <li><%= item.name %>: <%= item.value %></li>
+<% }) %>
+
+<!-- 使用默认值 -->
+<p><%= it.title || 'Default Title' %></p>
+```
+
+### 模板示例
+
+**user-card.eta**:
+```html
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    /* 内联 CSS 样式 */
+    .card { background: #fff; padding: 20px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1><%= it.username || 'Anonymous' %></h1>
+    <p><%= it.bio || '' %></p>
+  </div>
+</body>
+</html>
+```
+
+### 添加新模板
+
+1. 在 `templates/` 目录创建 `.eta` 文件
+2. 文件名将作为模板名称（如 `my-template.eta` → `POST /api/template/my-template`）
+3. 重启服务或等待自动扫描（生产环境缓存，开发环境可热重载）
 
 ## 环境变量
 
 | 变量名 | 说明 | 默认值 |
 |--------|------|--------|
-| `PORT` | HTTP 服务端口 | 3000 |
+| `PORT` | HTTP 服务端口 | 3001 |
 | `PAGE_POOL_SIZE` | Playwright 页面池大小 | 4 |
+| `TEMPLATES_DIR` | 模板文件目录 | `./templates` |
 
 ## 架构设计
 
@@ -113,14 +224,14 @@ pnpm start:ts
 1. **预创建**：服务启动时预先创建指定数量的页面实例
 2. **复用机制**：请求处理完成后，页面会重置为 `about:blank` 状态等待下次使用
 3. **损坏处理**：当页面异常时，会自动关闭并创建新页面替换
-4. **资源控制**：通过 `PAGE_POOL_SIZE` 控制并发处理能力和内存占用
 
 ### 请求处理流程
 
 ```
-请求 → Express 路由 → ScreenshotService → PagePool.acquire() 
+Template API:
+请求 → Express路由 → TemplateEngine.render() → Eta渲染HTML
                                                     ↓
-返回图片 ← 设置响应头 ← 截图 ← Playwright 页面 ← 设置 HTML 内容
+返回图片 ← 截图 ← ScreenshotService.htmlToImage() ← 完整HTML
 ```
 
 ### 超时机制
@@ -136,44 +247,13 @@ pnpm start:ts
 - 使用严格的类型检查 (`strict: true`)
 - 模块系统：`nodenext`（原生 ES Modules）
 - 目标版本：`esnext`
-- 启用 `noUncheckedIndexedAccess` 以确保数组/对象索引安全
-- 生成 Source Map 便于调试
-
-### 文件导入规范
-
-项目使用 ES Modules，导入时必须包含 `.js` 扩展名：
-
-```typescript
-// ✅ 正确
-import screenshotRouter from './routes/screenshot.js';
-import { PagePool } from './page-pool.js';
-
-// ❌ 错误（缺少 .js 扩展名）
-import screenshotRouter from './routes/screenshot';
-```
+- 文件导入必须包含 `.js` 扩展名
 
 ### 命名规范
 
-- 类名：PascalCase（如 `PagePool`, `ScreenshotService`）
+- 类名：PascalCase（如 `TemplateEngine`, `ScreenshotService`）
 - 函数/变量：camelCase
-- 接口名：PascalCase，以 `Options`、`Result` 等后缀区分用途
-- 文件命名：kebab-case（如 `page-pool.ts`）
-
-### 注释规范
-
-关键逻辑使用中文注释说明，如：
-- `// 预启动，不等待第一次请求`
-- `// 预创建指定数量的页面`
-
-## 测试
-
-当前项目 **未配置测试框架**。`package.json` 中的 `test` 脚本为占位符：
-
-```json
-"test": "echo \"Error: no test specified\" && exit 1"
-```
-
-建议添加测试框架（如 Vitest 或 Jest）来测试核心服务逻辑。
+- 文件命名：kebab-case（如 `template-engine.ts`）
 
 ## 部署注意事项
 
@@ -182,49 +262,21 @@ import screenshotRouter from './routes/screenshot';
 部署前需要确保 Playwright 浏览器已安装：
 
 ```bash
-# 安装浏览器（通常在 postinstall 钩子中自动执行）
 npx playwright install chromium
+npx playwright install-deps chromium  # Ubuntu/Debian 系统依赖
 ```
 
-### 系统依赖
+### 字体加载
 
-运行 Playwright 需要以下系统依赖（以 Ubuntu 为例）：
+模板中使用的 Web 字体（如 Google Fonts）需要在截图前等待加载完成：
 
-```bash
-npx playwright install-deps chromium
+```typescript
+// screenshot.ts 中已自动处理
+await page.evaluateHandle('document.fonts.ready');
 ```
-
-### Docker 建议
-
-如需在容器中运行，建议使用 Playwright 官方提供的 Docker 镜像作为基础镜像，或确保安装所有必要的系统依赖。
 
 ### 资源限制
 
 - 每个页面实例占用约 50-100MB 内存
 - 根据并发需求调整 `PAGE_POOL_SIZE`
 - 监控内存使用情况，必要时重启服务
-
-## 开发工作流程
-
-1. **本地开发**：使用 `pnpm dev` 启动热重载开发服务器
-2. **代码检查**：TypeScript 编译器负责类型检查（`pnpm build`）
-3. **生产构建**：`pnpm build` 生成 `dist/` 目录
-4. **部署运行**：`pnpm start` 运行编译后的代码
-
-## 常见问题
-
-### 截图超时
-
-- 检查 HTML 内容是否包含大量外部资源
-- 考虑使用 `waitForSelector` 等待特定元素而非 `networkidle`
-- 增加 `timeout` 参数值
-
-### 内存泄漏
-
-- 页面池会自动管理页面生命周期
-- 如出现内存持续增长，考虑降低 `PAGE_POOL_SIZE` 或定期重启服务
-
-### 浏览器启动失败
-
-- 确保系统已安装 Playwright 所需的依赖库
-- 检查是否有足够的系统资源（内存/CPU）
