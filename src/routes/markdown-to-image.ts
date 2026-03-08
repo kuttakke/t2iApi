@@ -1,11 +1,13 @@
 import { Router, type Request, type Response } from 'express';
 import { screenshotService } from '../services/screenshot.js';
-import { markdownToHtml } from '../services/markdown.js';
+import { templateEngine } from '../services/template-engine.js';
+import { renderMarkdown } from '../services/markdown.js';
 
 const router: Router = Router();
 
 interface MarkdownToImageRequest {
   markdown: string;
+  botname?: string;
   width?: number;
   height?: number;
   type?: 'png' | 'jpeg';
@@ -18,6 +20,8 @@ interface MarkdownToImageRequest {
 /**
  * POST /api/markdown-to-image
  * 将 Markdown 内容转换为图片
+ * 
+ * 内部使用 markdown 模板渲染
  */
 router.post('/', async (req: Request, res: Response) => {
   try {
@@ -32,8 +36,15 @@ router.post('/', async (req: Request, res: Response) => {
       return;
     }
 
-    // 将 Markdown 转换为 HTML
-    const html = markdownToHtml(body.markdown);
+    // 将 Markdown 渲染为 HTML
+    const renderedMarkdown = renderMarkdown(body.markdown);
+
+    // 使用 markdown 模板渲染完整页面
+    const html = templateEngine.render('markdown', {
+      markdown: renderedMarkdown,
+      botname: body.botname || 'T2I API',
+      time: new Date().toLocaleString('zh-CN'),
+    });
 
     const result = await screenshotService.htmlToImage(html, {
       width: body.width || 1200,
