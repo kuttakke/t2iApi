@@ -1,0 +1,39 @@
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Markdown</title>
+    <link rel="stylesheet" href="/node_modules/github-markdown-css/github-markdown-dark.css">
+    <link rel="stylesheet" href="/node_modules/highlight.js/styles/atom-one-dark.css">
+    <style>
+      body {
+        background: #0d1117;
+      }
+      
+      .markdown-body {
+        box-sizing: border-box;
+        min-width: 200px;
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 45px;
+      }
+    
+      @media (max-width: 767px) {
+        .markdown-body {
+          padding: 15px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <article class="markdown-body">
+      <%= it.markdown %>
+    </article>
+    <footer class="mx-auto max-w-[980px] px-[45px] pt-6 pb-8 border-t border-neutral-700 text-sm text-neutral-400 flex justify-end items-center gap-2">
+      <span>
+        由 <span class="font-semibold text-neutral-200"><%= it.botname %></span> 生成
+      </span>
+      <span class="opacity-60">•</span>
+      <span><%= it.time %></span>
+    </footer>
+  </body>
+</html>
