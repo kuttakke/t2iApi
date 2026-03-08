@@ -1,3 +1,6 @@
-// 导入 CSS，Vite 会处理并内联它们
+// 导入 Tailwind CSS
+import './style.css'
+
+// 导入其他 CSS
 import 'github-markdown-css/github-markdown-dark.css'
 import 'highlight.js/styles/atom-one-dark.css'
