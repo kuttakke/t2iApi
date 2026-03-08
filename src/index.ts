@@ -1,11 +1,9 @@
 import express from 'express';
 import { screenshotService } from './services/screenshot.js';
-import { dataStore } from './services/data-store.js';
 
 // 导入路由
 import htmlToImageRouter from './routes/html-to-image.js';
 import markdownToImageRouter from './routes/markdown-to-image.js';
-import dataStoreRouter from './routes/data-store.js';
 
 // 保持向后兼容的原有路由
 import screenshotRouter from './routes/screenshot.js';
@@ -36,9 +34,6 @@ app.use('/api/html-to-image', htmlToImageRouter);
 
 // 2. Markdown → Image
 app.use('/api/markdown-to-image', markdownToImageRouter);
-
-// 3. 数据存储（用于大数据传递）
-app.use('/api/data', dataStoreRouter);
 
 // =====================
 // 向后兼容的旧 API
@@ -79,18 +74,6 @@ app.get('/api', (_req, res) => {
           deviceScaleFactor: 'number (default: 1)',
           timeout: 'number (default: 30000)',
         },
-      },
-      'POST /api/data': {
-        description: 'Store data for rendering (returns ID)',
-        body: {
-          data: 'object (required)',
-        },
-        response: {
-          id: 'string - use this for rendering',
-        },
-      },
-      'GET /api/data/:id': {
-        description: 'Retrieve stored data by ID',
       },
       'POST /api/screenshot': {
         description: '[Legacy] Original screenshot API',
@@ -142,14 +125,12 @@ async function startServer() {
 // 优雅关闭
 process.on('SIGINT', async () => {
   console.log('\nShutting down gracefully...');
-  dataStore.stop();
   await screenshotService.close();
   process.exit(0);
 });
 
 process.on('SIGTERM', async () => {
   console.log('\nShutting down gracefully...');
-  dataStore.stop();
   await screenshotService.close();
   process.exit(0);
 });
