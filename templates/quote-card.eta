@@ -1,0 +1,78 @@
+<!-- @description: 名言卡片模板，适合展示引用语句 -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quote Card</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap');
+    
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: "Noto Serif SC", serif;
+      background: <%= it.bgColor || '#1a1a2e' %>;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 60px;
+    }
+    
+    .quote-card {
+      position: relative;
+      max-width: 800px;
+      text-align: center;
+    }
+    
+    .quote-mark {
+      font-size: 120px;
+      color: rgba(255, 255, 255, 0.1);
+      position: absolute;
+      top: -60px;
+      left: -20px;
+      font-family: Georgia, serif;
+      line-height: 1;
+    }
+    
+    .quote-text {
+      font-size: <%= it.fontSize || '36px' %>;
+      line-height: 1.6;
+      color: <%= it.textColor || '#ffffff' %>;
+      margin-bottom: 40px;
+      font-weight: 400;
+    }
+    
+    .quote-author {
+      font-size: 20px;
+      color: <%= it.authorColor || 'rgba(255,255,255,0.7)' %>;
+      font-style: italic;
+    }
+    
+    .quote-author::before {
+      content: '—— ';
+    }
+    
+    .quote-source {
+      font-size: 14px;
+      color: <%= it.sourceColor || 'rgba(255,255,255,0.5)' %>;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="quote-card">
+    <div class="quote-mark">"</div>
+    <p class="quote-text"><%= it.text || 'The only way to do great work is to love what you do.' %></p>
+    <p class="quote-author"><%= it.author || 'Steve Jobs' %></p>
+    <% if (it.source) { %>
+    <p class="quote-source"><%= it.source %></p>
+    <% } %>
+  </div>
+</body>
+</html>

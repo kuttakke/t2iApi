@@ -4,6 +4,7 @@ import { screenshotService } from './services/screenshot.js';
 // 导入路由
 import htmlToImageRouter from './routes/html-to-image.js';
 import markdownToImageRouter from './routes/markdown-to-image.js';
+import templateRenderRouter from './routes/template-render.js';
 
 // 保持向后兼容的原有路由
 import screenshotRouter from './routes/screenshot.js';
@@ -35,6 +36,9 @@ app.use('/api/html-to-image', htmlToImageRouter);
 // 2. Markdown → Image
 app.use('/api/markdown-to-image', markdownToImageRouter);
 
+// 3. Template → Image (Eta 模板渲染)
+app.use('/api/template', templateRenderRouter);
+
 // =====================
 // 向后兼容的旧 API
 // =====================
@@ -47,7 +51,7 @@ app.get('/api', (_req, res) => {
   res.json({
     name: 'T2I API',
     version: '2.0.0',
-    description: 'HTML/Markdown to Image Service',
+    description: 'HTML/Markdown/Template to Image Service',
     endpoints: {
       'POST /api/html-to-image': {
         description: 'Convert HTML to image',
@@ -73,6 +77,31 @@ app.get('/api', (_req, res) => {
           fullPage: 'boolean (default: true)',
           deviceScaleFactor: 'number (default: 1)',
           timeout: 'number (default: 30000)',
+        },
+      },
+      'POST /api/template/:name': {
+        description: 'Render template with data to image',
+        params: {
+          name: 'string (required) - template name',
+        },
+        body: {
+          data: 'object (default: {}) - template data',
+          width: 'number (default: 1200)',
+          height: 'number (default: 630)',
+          type: 'png | jpeg (default: png)',
+          quality: 'number (1-100, for jpeg)',
+          fullPage: 'boolean (default: false)',
+          deviceScaleFactor: 'number (default: 2)',
+          timeout: 'number (default: 30000)',
+        },
+      },
+      'GET /api/template': {
+        description: 'Get available template list',
+      },
+      'GET /api/template/:name/preview': {
+        description: 'Preview rendered HTML (debug)',
+        query: {
+          data: 'JSON string - template data',
         },
       },
       'POST /api/screenshot': {
@@ -114,6 +143,8 @@ async function startServer() {
       console.log(`Endpoints:`);
       console.log(`  POST http://localhost:${PORT}/api/html-to-image`);
       console.log(`  POST http://localhost:${PORT}/api/markdown-to-image`);
+      console.log(`  POST http://localhost:${PORT}/api/template/:name`);
+      console.log(`  GET  http://localhost:${PORT}/api/template (list templates)`);
       console.log(`========================================`);
     });
   } catch (error) {

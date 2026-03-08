@@ -11,11 +11,17 @@
     "start:ts": "tsx src/index.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
-  "keywords": ["screenshot", "playwright", "html-to-image", "markdown-to-image"],
+  "keywords": [
+    "screenshot",
+    "playwright",
+    "html-to-image",
+    "markdown-to-image"
+  ],
   "author": "",
   "license": "ISC",
   "packageManager": "pnpm@10.30.3",
   "dependencies": {
+    "eta": "^4.5.1",
     "express": "^5.2.1",
     "markdown-it": "^14.1.0",
     "playwright": "^1.58.2"
