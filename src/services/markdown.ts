@@ -1,7 +1,16 @@
 import MarkdownIt from 'markdown-it';
+import hljs from 'highlight.js';
 
 // 创建 markdown-it 实例
-const md = new MarkdownIt({
+const md: MarkdownIt = new MarkdownIt({
+  highlight(str: string, lang: string, _attrs: string): string {
+    if (lang && hljs.getLanguage(lang)) {
+      try {
+        return `<pre class="hljs"><code>${hljs.highlight(lang, str, true).value}</code></pre>`;
+      } catch (__) {}
+    }
+    return `<pre class="hljs"><code>${md.utils.escapeHtml(str)}</code></pre>`;
+  },
   html: true,
   linkify: true,
   typographer: true,

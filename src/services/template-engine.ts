@@ -8,7 +8,7 @@ import { readFileSync, readdirSync, existsSync } from 'fs';
 import { resolve, extname, join } from 'path';
 
 // 模板目录路径（相对于项目根目录）
-const TEMPLATES_DIR = process.env.TEMPLATES_DIR || './templates';
+const TEMPLATES_DIR = process.env.TEMPLATES_DIR || './templates/dist';
 
 export interface TemplateInfo {
   name: string;
