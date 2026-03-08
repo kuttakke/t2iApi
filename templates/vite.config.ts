@@ -1,5 +1,4 @@
 import { defineConfig, Plugin } from 'vite'
-import { viteSingleFile } from 'vite-plugin-singlefile'
 import path from 'path'
 import fs from 'fs'
 
@@ -20,28 +19,26 @@ function getHtmlEntries() {
 }
 
 /**
- * Vite 在构建时会解析 HTML，但 Eta 模板语法 `<%= %>` 不是合法的 HTML
- * 这个插件在 Vite 处理前将 Eta 语法隐藏为 HTML 注释，构建完成后再恢复
+ * 内联资源插件 - 将 CSS 和 JS 内联到 HTML 中
  */
-function etaTemplatePlugin(): Plugin {
-  // 用唯一的标记来包裹 Eta 语法，避免与其他内容冲突
-  const ETA_START = 'ETA_EXPR_START'
-  const ETA_END = 'ETA_EXPR_END'
-
+function inlineAssetsPlugin(): Plugin {
   return {
-    name: 'eta-template',
+    name: 'inline-assets',
 
-    // 在 Vite 处理 HTML 之前执行，将 <%= ... %> 转换为 <!--ETA_EXPR_START...ETA_EXPR_END-->
-    transformIndexHtml: {
-      order: 'pre',
-      handler(html) {
-        return html.replace(/<%=(.*?)%>/g, `<!--${ETA_START}$1${ETA_END}-->`)
-      },
-    },
-
-    // 在写入文件后，恢复 Eta 语法并重命名为 .eta
     writeBundle(options, bundle) {
       const outDir = options.dir || path.resolve(__dirname, 'dist')
+
+      // 收集所有 CSS 和 JS 文件内容
+      const assets: Record<string, string> = {}
+      for (const [fileName, chunk] of Object.entries(bundle)) {
+        if (fileName.endsWith('.css') || fileName.endsWith('.js')) {
+          if ('source' in chunk) {
+            assets[fileName] = chunk.source as string
+          } else if ('code' in chunk) {
+            assets[fileName] = chunk.code as string
+          }
+        }
+      }
 
       // 处理所有 HTML 文件
       for (const [fileName] of Object.entries(bundle)) {
@@ -50,25 +47,88 @@ function etaTemplatePlugin(): Plugin {
         const htmlPath = path.join(outDir, fileName)
         if (!fs.existsSync(htmlPath)) continue
 
-        // 读取 HTML 内容
         let content = fs.readFileSync(htmlPath, 'utf-8')
 
-        // 恢复 Eta 语法: <!--ETA_EXPR_START...ETA_EXPR_END--> -> <%=...%>
+        // 内联 <link rel="stylesheet" href="...
         content = content.replace(
-          new RegExp(`<!--${ETA_START}(.*?)${ETA_END}-->`, 'g'),
-          '<%=$1%>'
+          /<link[^>]*rel=["']stylesheet["'][^>]*href=["']\.?\/?([^"']+)["'][^>]*>/gi,
+          (match, href) => {
+            const cssContent = assets[path.basename(href)]
+            if (cssContent) {
+              return `<style>${cssContent}</style>`
+            }
+            return match
+          }
         )
 
-        // 计算新的文件名 (markdown/index.html -> markdown.eta)
+        // 内联 <script type="module" src="..."
+        content = content.replace(
+          /<script[^>]*type=["']module["'][^>]*src=["']\.?\/?([^"']+)["'][^>]*><\/script>/gi,
+          (match, src) => {
+            const jsContent = assets[path.basename(src)]
+            if (jsContent) {
+              return `<script type="module">${jsContent}</script>`
+            }
+            return match
+          }
+        )
+
+        fs.writeFileSync(htmlPath, content)
+      }
+
+      // 删除已内联的资源文件
+      for (const fileName of Object.keys(assets)) {
+        const filePath = path.join(outDir, fileName)
+        if (fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath)
+        }
+      }
+    },
+  }
+}
+
+/**
+ * Eta 模板插件 - 处理 Eta 语法并生成 .eta 文件
+ */
+function etaTemplatePlugin(): Plugin {
+  const ETA_START = 'ETA_EXPR_START'
+  const ETA_END = 'ETA_EXPR_END'
+
+  return {
+    name: 'eta-template',
+
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+        // 匹配所有 Eta 标签: <%= %>, <%~ %>, <%# %>, <% %>
+        return html.replace(/<%([=~#]?)(.*?)%>/gs, `<!--${ETA_START}$1$2${ETA_END}-->`)
+      },
+    },
+
+    writeBundle(options, bundle) {
+      const outDir = options.dir || path.resolve(__dirname, 'dist')
+
+      for (const [fileName] of Object.entries(bundle)) {
+        if (!fileName.endsWith('.html')) continue
+
+        const htmlPath = path.join(outDir, fileName)
+        if (!fs.existsSync(htmlPath)) continue
+
+        let content = fs.readFileSync(htmlPath, 'utf-8')
+
+        // 恢复 Eta 语法
+        content = content.replace(
+          new RegExp(`<!--${ETA_START}(.*?)${ETA_END}-->`, 'gs'),
+          '<%$1%>'
+        )
+
+        // 重命名为 .eta
         const relativeDir = path.dirname(fileName)
-        const baseName = path.basename(fileName, '.html')
         const newName = relativeDir !== '.'
           ? `${relativeDir.replace(/\\/g, '.')}.eta`
-          : `${baseName}.eta`
+          : `${path.basename(fileName, '.html')}.eta`
 
         const newPath = path.join(outDir, newName)
-
-        // 写入 .eta 文件并删除原 HTML 文件
         fs.writeFileSync(newPath, content)
         fs.unlinkSync(htmlPath)
 
@@ -101,18 +161,18 @@ export default defineConfig({
   build: {
     outDir: '../dist',
     emptyOutDir: true,
-    // 禁用 CSS 代码分割，将所有 CSS 提取到单个文件
     cssCodeSplit: false,
-    // 确保所有资源都被内联（包括大文件）
     assetsInlineLimit: 100000000,
     rollupOptions: {
       input: getHtmlEntries(),
       output: {
-        // 禁用代码分割，确保所有内容都在一个文件中
-        inlineDynamicImports: true,
+        // 每个入口单独输出
+        entryFileNames: '[name]/[name]-[hash].js',
+        chunkFileNames: '[name]-[hash].js',
+        assetFileNames: '[name]-[hash][extname]',
       },
     },
   },
 
-  plugins: [viteSingleFile({ useRecommendedBuildConfig: true }), etaTemplatePlugin()],
+  plugins: [inlineAssetsPlugin(), etaTemplatePlugin()],
 })
