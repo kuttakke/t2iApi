@@ -101,11 +101,18 @@ export default defineConfig({
   build: {
     outDir: '../dist',
     emptyOutDir: true,
+    // 禁用 CSS 代码分割，将所有 CSS 提取到单个文件
+    cssCodeSplit: false,
+    // 确保所有资源都被内联（包括大文件）
     assetsInlineLimit: 100000000,
     rollupOptions: {
       input: getHtmlEntries(),
+      output: {
+        // 禁用代码分割，确保所有内容都在一个文件中
+        inlineDynamicImports: true,
+      },
     },
   },
 
-  plugins: [viteSingleFile(), etaTemplatePlugin()],
+  plugins: [viteSingleFile({ useRecommendedBuildConfig: true }), etaTemplatePlugin()],
 })
