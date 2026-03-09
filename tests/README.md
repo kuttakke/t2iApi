@@ -17,7 +17,7 @@ tests/
 ├── html-to-image.test.ts # HTML 转图片测试
 ├── markdown-to-image.test.ts # Markdown 转图片测试
 ├── template-render.test.ts   # 模板渲染测试
-├── output/               # 测试输出图片（gitignore）
+├── output/               # 测试输出图片
 └── README.md             # 本文件
 ```
 
@@ -70,8 +70,42 @@ tests/output/
 │   ├── code-blocks.png
 │   └── custom-botname.png
 └── template-render/
-    ├── user-card.png
-    └── quote-card.png
+    ├── hon.png
+    └── markdown.png
 ```
 
-这些图片**不提交到 Git**，仅用于本地验证。
+这些图片**已提交到 Git**，可用于查看测试效果。
+
+## 测试输出预览
+
+<details>
+<summary>📁 点击展开查看测试输出图片</summary>
+
+### HTML to Image
+
+**基础 HTML 渲染**
+<img src="./output/html-to-image/basic.png" width="600">
+
+**自定义尺寸和 JPEG**
+<img src="./output/html-to-image/custom-size.jpg" width="400">
+
+### Markdown to Image
+
+**基础 Markdown**
+<img src="./output/markdown-to-image/basic.png" width="600">
+
+**代码块高亮**
+<img src="./output/markdown-to-image/code-blocks.png" width="600">
+
+**自定义 botname**
+<img src="./output/markdown-to-image/custom-botname.png" width="600">
+
+### Template Render
+
+**hon 模板**
+<img src="./output/template-render/hon.png" width="600">
+
+**markdown 模板**
+<img src="./output/template-render/markdown.png" width="600">
+
+</details>
