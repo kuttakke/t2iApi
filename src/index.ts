@@ -1,5 +1,6 @@
 import express from 'express';
 import { screenshotService } from './services/screenshot.js';
+import { templateEngine } from './services/template-engine.js';
 
 // 导入路由
 import htmlToImageRouter from './routes/html-to-image.js';
@@ -9,7 +10,9 @@ import templateRenderRouter from './routes/template-render.js';
 // 保持向后兼容的原有路由
 import screenshotRouter from './routes/screenshot.js';
 
-const app = express();
+import type { Express } from 'express';
+
+export const app: Express = express();
 const PORT = process.env.PORT || 3001;
 
 // 中间件
@@ -131,6 +134,9 @@ async function startServer() {
   try {
     // 预启动 Playwright 浏览器
     await screenshotService.init();
+    
+    // 扫描模板
+    templateEngine.scanTemplates();
 
     app.listen(PORT, () => {
       console.log(`========================================`);
@@ -166,4 +172,7 @@ process.on('SIGTERM', async () => {
   process.exit(0);
 });
 
-startServer();
+// 仅在直接运行此文件时启动服务器（非测试环境）
+if (process.env.NODE_ENV !== 'test' && import.meta.url === `file://${process.argv[1]}`) {
+  startServer();
+}

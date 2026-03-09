@@ -49,7 +49,11 @@ class TemplateEngine {
   /**
    * 扫描模板目录，建立名称到文件的映射
    */
-  private scanTemplates(): void {
+  /**
+   * 扫描模板目录，建立名称到文件的映射
+   * 在 constructor 中自动调用，也可在模板变更后手动调用
+   */
+  scanTemplates(): void {
     if (!existsSync(this.templatesDir)) {
       console.warn(`Templates directory not found: ${this.templatesDir}`);
       return;
