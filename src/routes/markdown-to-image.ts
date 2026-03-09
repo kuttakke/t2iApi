@@ -1,20 +1,17 @@
 import { Router, type Request, type Response } from 'express';
-import { screenshotService } from '../services/screenshot.js';
+import { screenshotService, type ScreenshotOptions } from '../services/screenshot.js';
 import { templateEngine } from '../services/template-engine.js';
 import { renderMarkdown } from '../services/markdown.js';
 
 const router: Router = Router();
 
-interface MarkdownToImageRequest {
+/**
+ * Markdown 转图片请求参数
+ * 复用 ScreenshotOptions 类型，添加 Markdown 特有字段
+ */
+interface MarkdownToImageRequest extends Pick<ScreenshotOptions, 'width' | 'height' | 'type' | 'quality' | 'fullPage' | 'deviceScaleFactor' | 'timeout'> {
   markdown: string;
   botname?: string;
-  width?: number;
-  height?: number;
-  type?: 'png' | 'jpeg';
-  quality?: number;
-  fullPage?: boolean;
-  deviceScaleFactor?: number;
-  timeout?: number;
 }
 
 /**
@@ -46,14 +43,10 @@ router.post('/', async (req: Request, res: Response) => {
       time: new Date().toLocaleString('zh-CN'),
     });
 
+    // Markdown 默认截取完整页面
     const result = await screenshotService.htmlToImage(html, {
-      width: body.width || 1200,
-      height: body.height || 630,
-      type: body.type || 'png',
-      quality: body.quality,
-      fullPage: body.fullPage ?? true, // Markdown 默认截取完整页面
-      deviceScaleFactor: body.deviceScaleFactor,
-      timeout: body.timeout,
+      ...body,
+      fullPage: body.fullPage ?? true,
     });
 
     // 设置响应头

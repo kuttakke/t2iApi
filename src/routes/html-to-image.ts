@@ -1,17 +1,14 @@
 import { Router, type Request, type Response } from 'express';
-import { screenshotService } from '../services/screenshot.js';
+import { screenshotService, type ScreenshotOptions } from '../services/screenshot.js';
 
 const router: Router = Router();
 
-interface HtmlToImageRequest {
+/**
+ * HTML 转图片请求参数
+ * 复用 ScreenshotOptions 类型，提取相关字段
+ */
+interface HtmlToImageRequest extends Pick<ScreenshotOptions, 'html' | 'width' | 'height' | 'type' | 'quality' | 'fullPage' | 'deviceScaleFactor' | 'timeout'> {
   html: string;
-  width?: number;
-  height?: number;
-  type?: 'png' | 'jpeg';
-  quality?: number;
-  fullPage?: boolean;
-  deviceScaleFactor?: number;
-  timeout?: number;
 }
 
 /**
@@ -31,15 +28,7 @@ router.post('/', async (req: Request, res: Response) => {
       return;
     }
 
-    const result = await screenshotService.htmlToImage(body.html, {
-      width: body.width || 1200,
-      height: body.height || 630,
-      type: body.type || 'png',
-      quality: body.quality,
-      fullPage: body.fullPage ?? false,
-      deviceScaleFactor: body.deviceScaleFactor,
-      timeout: body.timeout,
-    });
+    const result = await screenshotService.htmlToImage(body.html, body);
 
     // 设置响应头
     const contentType = result.type === 'jpeg' ? 'image/jpeg' : 'image/png';

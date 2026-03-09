@@ -79,8 +79,8 @@ pnpm start:ts
 | height | number | 否 | 630 | 视口高度 |
 | type | 'png' \| 'jpeg' | 否 | 'png' | 图片格式 |
 | quality | number | 否 | 80 | JPEG 质量 (1-100) |
-| fullPage | boolean | 否 | false | 是否截取完整页面 |
-| deviceScaleFactor | number | 否 | 1 | 设备像素比 |
+| fullPage | boolean | 否 | false | 是否截取完整页面（HTML/Markdown 默认 false，Template 默认 true） |
+| deviceScaleFactor | number | 否 | 1 | 设备像素比（Template 默认 2） |
 | timeout | number | 否 | 30000 | 截图超时时间（毫秒） |
 
 ### POST /api/markdown-to-image
@@ -93,7 +93,7 @@ pnpm start:ts
 | width | number | 否 | 1200 | 视口宽度 |
 | height | number | 否 | 630 | 视口高度 |
 | type | 'png' \| 'jpeg' | 否 | 'png' | 图片格式 |
-| fullPage | boolean | 否 | true | Markdown 默认完整页面 |
+| fullPage | boolean | 否 | true | 是否截取完整页面（Markdown 默认 true） |
 
 ### POST /api/template/:name
 
@@ -107,7 +107,7 @@ pnpm start:ts
 | width | number | 否 | 1200 | 视口宽度 |
 | height | number | 否 | 630 | 视口高度 |
 | type | 'png' \| 'jpeg' | 否 | 'png' | 图片格式 |
-| fullPage | boolean | 否 | false | 是否截取完整页面 |
+| fullPage | boolean | 否 | true | 是否截取完整页面（模板默认 true） |
 | deviceScaleFactor | number | 否 | 2 | 设备像素比（模板默认 2x） |
 | timeout | number | 否 | 30000 | 截图超时时间 |
 

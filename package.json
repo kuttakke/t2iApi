@@ -23,6 +23,7 @@
   "dependencies": {
     "eta": "^4.5.1",
     "express": "^5.2.1",
+    "highlight.js": "^11.11.1",
     "markdown-it": "^14.1.0",
     "playwright": "^1.58.2"
   },

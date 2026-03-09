@@ -3,16 +3,12 @@ import { screenshotService, type ScreenshotOptions } from '../services/screensho
 
 const router: Router = Router();
 
-interface ScreenshotRequestBody {
+/**
+ * 截图请求参数
+ * 直接使用 ScreenshotOptions 类型
+ */
+interface ScreenshotRequestBody extends ScreenshotOptions {
   html: string;
-  width?: number;
-  height?: number;
-  type?: 'png' | 'jpeg';
-  quality?: number;
-  fullPage?: boolean;
-  waitForSelector?: string;
-  deviceScaleFactor?: number;
-  timeout?: number;
 }
 
 // 获取页面池状态
