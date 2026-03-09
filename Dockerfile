@@ -57,7 +57,7 @@ COPY templates ./templates
 ENV NODE_ENV=production
 ENV PORT=3001
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-ENV TEMPLATES_DIR=./templates
+ENV TEMPLATES_DIR=./templates/dist
 
 # 健康检查
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
