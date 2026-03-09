@@ -3,7 +3,7 @@ node_modules
 .pnpm-store
 
 # 构建输出
-dist
+# dist
 *.tsbuildinfo
 
 # 测试
