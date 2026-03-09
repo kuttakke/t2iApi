@@ -62,11 +62,7 @@ describe('POST /api/template/:name', () => {
     const response = await request(app)
       .post('/api/template/markdown')
       .send({
-        data: {
-          title: 'Markdown Template Test',
-          content: 'Testing the **markdown** template rendering.',
-          botname: 'TestBot',
-        },
+        markdown: '# Markdown Template Test\nTesting the **markdown** template rendering.',
         width: 900,
         height: 500,
       })

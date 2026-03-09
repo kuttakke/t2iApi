@@ -1,6 +1,14 @@
 # T2I-API
 
-HTML / Markdown / JSON 转图片服务，支持 React 模板渲染。
+HTML / Markdown / Template 转图片服务，基于 Playwright 和 Eta 模板引擎。
+
+## 特性
+
+- **HTML → Image**: 直接传入 HTML 内容，返回高质量图片
+- **Markdown → Image**: 支持 Markdown 语法，自动转换为美观的图片
+- **Template → Image**: 使用 Eta 模板引擎渲染数据生成图片
+- **页面池管理**: 预创建页面实例，提高并发性能
+- **代码高亮**: Markdown 中的代码块支持语法高亮
 
 ## 架构
 
@@ -16,19 +24,20 @@ project
 │   └── services
 │       ├── screenshot.ts    # Playwright 截图服务
 │       ├── page-pool.ts     # 页面池管理
-│       └── markdown.ts      # Markdown 转换服务
+│       ├── markdown.ts      # Markdown 转换服务
+│       └── template-engine.ts  # Eta 模板引擎
 │
-├── web                      # Vite + React 前端（模板系统）
-│   ├── index.html
-│   ├── main.tsx
-│   ├── router.tsx           # 模板路由
-│   ├── App.tsx
-│   ├── templates
-│   │   ├── user-card.tsx    # 用户卡片模板
-│   │   └── leaderboard.tsx  # 排行榜模板
-│   └── styles
+├── templates/               # Eta 模板文件
+│   ├── hon.eta
+│   └── markdown.eta
 │
-└── vite.config.ts           # Vite 配置
+├── tests/                   # 自动化测试
+│   ├── html-to-image.test.ts
+│   ├── markdown-to-image.test.ts
+│   ├── template-render.test.ts
+│   └── output/              # 测试生成的图片
+│
+└── vitest.config.ts         # 测试配置
 ```
 
 ## 快速开始
@@ -37,25 +46,34 @@ project
 
 ```bash
 pnpm install
+
+# 安装 Playwright 浏览器
+npx playwright install chromium
 ```
 
-### 2. 启动前端开发服务器（模板预览）
+### 2. 启动开发服务器
 
 ```bash
-pnpm run dev:web
-```
-
-前端运行在 http://localhost:3000
-
-### 3. 启动 API 服务器
-
-```bash
-# 设置前端渲染 URL 并启动
-$env:FRONTEND_RENDER_URL="http://localhost:3000"
-pnpm run dev:api
+# 开发模式（热重载）
+pnpm dev
 ```
 
 API 运行在 http://localhost:3001
+
+### 3. 运行测试
+
+```bash
+# 运行测试
+pnpm test
+
+# 监听模式
+pnpm test:watch
+
+# UI 界面
+pnpm test:ui
+```
+
+测试生成的图片保存在 `tests/output/` 目录，方便人工检查。
 
 ## API 接口
 
@@ -71,7 +89,11 @@ POST /api/html-to-image
   "html": "<html>...</html>",
   "width": 1200,
   "height": 630,
-  "type": "png"
+  "type": "png",
+  "quality": 80,
+  "fullPage": false,
+  "deviceScaleFactor": 1,
+  "timeout": 30000
 }
 ```
 
@@ -85,116 +107,178 @@ POST /api/markdown-to-image
 ```json
 {
   "markdown": "# Hello World\n\nThis is **bold** text.",
+  "botname": "My Bot",
   "width": 1200,
   "height": 630,
-  "type": "png"
+  "type": "png",
+  "fullPage": true
 }
 ```
 
-### 3. JSON + Template → Image
+### 3. Template → Image
 
 ```bash
-POST /api/render/:template
+POST /api/template/:name
 ```
 
 例如：
 ```bash
-POST /api/render/user-card
+POST /api/template/hon
 ```
 
 请求体：
 ```json
 {
   "data": {
-    "username": "Alice",
-    "avatar": "https://...",
-    "score": 1500,
-    "title": "Pro Member",
-    "bio": "Full-stack developer"
+    "title": "Hello",
+    "content": "World"
   },
   "width": 800,
   "height": 400,
-  "type": "png"
+  "type": "png",
+  "deviceScaleFactor": 2
 }
 ```
 
 ### 获取可用模板列表
 
 ```bash
-GET /api/render/templates
+GET /api/template
 ```
 
-## 开发模板
+### 预览模板（调试用）
 
-1. 在 `web/templates/` 创建新的 `.tsx` 文件
-2. 在 `web/router.tsx` 中注册模板
-3. 使用 `useTemplateData()` hook 获取传入的数据
-
-示例：
-
-```tsx
-// web/templates/my-template.tsx
-import { useTemplateData } from '../router.js';
-
-interface MyData {
-  title: string;
-  content: string;
-}
-
-export default function MyTemplate() {
-  const data = useTemplateData<MyData>();
-  
-  return (
-    <div className="my-template">
-      <h1>{data.title}</h1>
-      <p>{data.content}</p>
-    </div>
-  );
-}
+```bash
+GET /api/template/:name/preview?data={"title":"Test"}
 ```
 
-```tsx
-// web/router.tsx
-const templates = {
-  'user-card': lazy(() => import('./templates/user-card.js')),
-  'leaderboard': lazy(() => import('./templates/leaderboard.js')),
-  'my-template': lazy(() => import('./templates/my-template.js')), // 添加这里
-};
-```
+## 配置
 
-## 环境变量
+### 环境变量
 
 | 变量名 | 说明 | 默认值 |
 |--------|------|--------|
 | `PORT` | API 服务端口 | 3001 |
 | `PAGE_POOL_SIZE` | Playwright 页面池大小 | 4 |
-| `FRONTEND_RENDER_URL` | 前端渲染服务 URL | http://localhost:3000 |
+| `TEMPLATES_DIR` | 模板文件目录 | `./templates` |
+
+### 截图默认配置
+
+代码中集中定义的默认值（`src/services/screenshot.ts`）：
+
+```typescript
+export const DEFAULT_SCREENSHOT_OPTIONS = {
+  width: 1200,
+  height: 630,
+  type: 'png',
+  quality: 80,
+  fullPage: false,
+  deviceScaleFactor: 1,
+  timeout: 30000,
+}
+```
+
+不同 API 的默认差异：
+- **Markdown**: `fullPage: true`
+- **Template**: `fullPage: true`, `deviceScaleFactor: 2`
+
+## 开发模板
+
+1. 在 `templates/` 目录创建 `.eta` 文件
+2. 使用 Eta 模板语法
+
+示例模板：
+
+```html
+<!-- templates/my-card.eta -->
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    .card { 
+      padding: 20px; 
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border-radius: 16px;
+    }
+    h1 { margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1><%= it.title || 'Untitled' %></h1>
+    <p><%= it.description || '' %></p>
+    <% if (it.showBadge) { %>
+      <span class="badge">PRO</span>
+    <% } %>
+  </div>
+</body>
+</html>
+```
+
+模板语法参考 [Eta 文档](https://eta.js.org/)。
 
 ## 脚本
 
 ```bash
-# 开发模式
-pnpm dev:web      # 启动前端开发服务器
-pnpm dev:api      # 启动 API 服务器
+# 开发
+pnpm dev           # 开发模式（热重载）
+pnpm dev:ts        # 直接运行 TypeScript
 
 # 构建
-pnpm build        # 编译 TypeScript
-pnpm build:web    # 构建前端生产版本
+pnpm build         # 编译 TypeScript
 
 # 运行
-pnpm start        # 运行编译后的代码
+pnpm start         # 运行编译后的代码
+
+# 测试
+pnpm test          # 运行测试
+pnpm test:watch    # 监听模式
+pnpm test:ui       # UI 界面
 ```
 
 ## 部署注意事项
 
-1. 确保 Playwright 浏览器已安装：
+1. **Playwright 浏览器**
    ```bash
    npx playwright install chromium
+   npx playwright install-deps chromium  # Linux 系统依赖
    ```
 
-2. 确保系统依赖已安装：
-   ```bash
-   npx playwright install-deps chromium
-   ```
+2. **字体支持**
+   - 模板中使用的字体需要确保系统中已安装
+   - 或使用 Web Fonts（会自动等待加载完成）
 
-3. 生产环境建议设置 `FRONTEND_RENDER_URL` 为前端构建后的静态服务器地址。
+3. **资源限制**
+   - 每个页面实例占用约 50-100MB 内存
+   - 根据并发需求调整 `PAGE_POOL_SIZE`
+
+## 测试
+
+项目包含完整的自动化测试套件：
+
+```bash
+# 运行所有测试
+pnpm test
+```
+
+测试特点：
+- 使用 Vitest + supertest 进行 API 集成测试
+- 生成的图片自动保存到 `tests/output/`
+- 串行执行避免 Playwright 浏览器资源冲突
+- 覆盖成功场景和错误处理
+
+查看 [tests/README.md](tests/README.md) 了解测试详情。
+
+## 技术栈
+
+| 类别 | 技术 |
+|------|------|
+| 运行时 | Node.js (ES Modules) |
+| 语言 | TypeScript 5.9+ |
+| Web 框架 | Express 5.x |
+| 浏览器自动化 | Playwright 1.58+ |
+| 模板引擎 | Eta 4.5+ |
+| Markdown 解析 | markdown-it |
+| 代码高亮 | highlight.js |
+| 测试框架 | Vitest |
