@@ -42,25 +42,39 @@ project
 
 ## 快速开始
 
-### 1. 安装依赖
+### 方式一：Docker（推荐用于生产）
 
 ```bash
+# 构建镜像
+docker build -t t2i-api .
+
+# 运行容器
+docker run -d \
+  --name t2i-api \
+  -p 3001:3001 \
+  --restart unless-stopped \
+  t2i-api
+
+# 查看日志
+docker logs -f t2i-api
+```
+
+### 方式二：本地开发
+
+```bash
+# 安装依赖
 pnpm install
 
 # 安装 Playwright 浏览器
 npx playwright install chromium
-```
 
-### 2. 启动开发服务器
-
-```bash
 # 开发模式（热重载）
 pnpm dev
 ```
 
 API 运行在 http://localhost:3001
 
-### 3. 运行测试
+### 运行测试
 
 ```bash
 # 运行测试
@@ -237,17 +251,62 @@ pnpm test:watch    # 监听模式
 pnpm test:ui       # UI 界面
 ```
 
+## Docker 部署
+
+### 预装字体
+
+Docker 镜像已包含以下字体：
+- **中文字体**: `fonts-noto-cjk`（思源黑体，支持简繁日韩）
+- **英文字体**: `fonts-liberation`（Arial/Times 的开源替代）、`fonts-dejavu`
+- **Emoji**: `fonts-noto-color-emoji`
+
+### 构建优化
+
+- **多阶段构建**: 分离依赖安装和运行环境
+- **字体裁剪**: 移除 Thin/Light/Black 等较少用的字重
+- **缓存清理**: 构建完成后清理 apt 缓存和临时文件
+
+### 资源需求
+
+| 配置 | 建议值 |
+|------|--------|
+| CPU | 1 核+ |
+| 内存 | 2GB+（每个页面池实例约 50-100MB）|
+| 磁盘 | 2GB+（Chromium + 字体）|
+
+### docker-compose 示例
+
+```yaml
+version: '3.8'
+services:
+  t2i-api:
+    build: .
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - PAGE_POOL_SIZE=4
+      - TEMPLATES_DIR=./templates
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3001/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+```
+
 ## 部署注意事项
 
-1. **Playwright 浏览器**
+1. **Playwright 浏览器（非 Docker 部署）**
    ```bash
    npx playwright install chromium
    npx playwright install-deps chromium  # Linux 系统依赖
    ```
 
-2. **字体支持**
+2. **字体支持（非 Docker 部署）**
    - 模板中使用的字体需要确保系统中已安装
    - 或使用 Web Fonts（会自动等待加载完成）
+   - Linux 推荐安装：`fonts-noto-cjk fonts-liberation fonts-dejavu`
 
 3. **资源限制**
    - 每个页面实例占用约 50-100MB 内存
